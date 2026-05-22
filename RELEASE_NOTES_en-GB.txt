@@ -1,0 +1,10 @@
+What's New:
+
+• Updated to Android 15 for enhanced security
+• Improved app stability and performance
+• Fixed login and bank details issues
+• Enhanced error handling
+• General bug fixes and improvements
+
+Thank you for using City Eats Rider!
+

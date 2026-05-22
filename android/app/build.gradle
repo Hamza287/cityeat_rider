@@ -1,0 +1,129 @@
+plugins {
+    id "com.android.application"
+    id "kotlin-android"
+    // START: FlutterFire Configuration
+    id "com.google.gms.google-services" // Firebase plugin
+    // END: FlutterFire Configuration
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file('local.properties')
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withReader('UTF-8') { reader ->
+        localProperties.load(reader)
+    }
+}
+
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('key.properties')
+def keystoreFile = null
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+    def keystorePath = keystoreProperties['storeFile']
+    if (keystorePath) {
+        def androidRoot = rootProject.projectDir
+        if (keystorePath.startsWith('/') || (keystorePath.length() > 1 && keystorePath.charAt(1) == ':')) {
+            keystoreFile = file(keystorePath)
+        } else {
+            keystoreFile = new File(androidRoot, keystorePath)
+        }
+        if (!keystoreFile.exists()) {
+            logger.warn("Release keystore file not found at: ${keystoreFile.absolutePath}")
+            keystoreFile = null
+        }
+    }
+} else {
+    logger.warn("Release signing properties not found at: ${keystorePropertiesFile.absolutePath}")
+}
+
+def flutterRoot = localProperties.getProperty('flutter.sdk')
+if (flutterRoot == null) {
+    throw new IllegalStateException("Flutter SDK not found. Define location with flutter.sdk in the local.properties file.")
+}
+
+def flutterVersionCode = localProperties.getProperty('flutter.versionCode')
+if (flutterVersionCode == null) {
+    flutterVersionCode = '1'
+}
+
+def flutterVersionName = localProperties.getProperty('flutter.versionName')
+if (flutterVersionName == null) {
+    flutterVersionName = '1.0'
+}
+
+android {
+    namespace "uk.co.cityeats.captain"
+    compileSdkVersion 35
+    // NDK r28+ is required for 16 KB page size ELF alignment (Google Play requirement from May 2026)
+    ndkVersion "28.2.13676358"
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+        coreLibraryDesugaringEnabled true
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    sourceSets {
+        main.java.srcDirs += 'src/main/kotlin'
+    }
+
+    defaultConfig {
+        applicationId "uk.co.cityeats.captain"
+        minSdkVersion flutter.minSdkVersion
+        targetSdkVersion 35
+        versionCode flutterVersionCode.toInteger()
+        versionName flutterVersionName
+
+        // 16 KB page size support: restrict to 64-bit ABIs
+        // 32-bit ABIs (armeabi-v7a, x86) do NOT support 16 KB pages
+        // Google Play requires 64-bit support; 32-bit is optional
+        ndk {
+            abiFilters 'arm64-v8a', 'x86_64'
+        }
+
+        // Force 16 KB ELF segment alignment via linker flags for ALL native code
+        externalNativeBuild {
+            cmake {
+                cppFlags "-Wl,-z,max-page-size=16384"
+                arguments "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
+            }
+        }
+    }
+
+    signingConfigs {
+        release {
+            if (keystoreFile != null) {
+                storeFile keystoreFile
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (keystoreFile != null) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+}
+
+flutter {
+    source '../..'
+}
+
+dependencies {
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"
+    // Add the desugaring library
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.3'
+    implementation "com.google.firebase:firebase-analytics" // Add Firebase analytics if needed
+    // Add androidx.core for WindowCompat (edge-to-edge support)
+    implementation 'androidx.core:core-ktx:1.13.1'
+}
